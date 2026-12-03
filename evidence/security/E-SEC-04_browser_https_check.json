@@ -1,0 +1,37 @@
+{
+  "run_at": "2026-12-03T21:10:40+08:00",
+  "target_url": "https://127.0.0.1:5000",
+  "http_test_url": null,
+  "checks": [
+    {
+      "id": "BHTTPS-01",
+      "check": "HTTPS endpoint is reachable",
+      "status": "PASS",
+      "detail": "HTTP 200 OK"
+    },
+    {
+      "id": "BHTTPS-02",
+      "check": "TLS protocol is TLS 1.2 or newer",
+      "status": "PASS",
+      "detail": "Negotiated TLSv1.3; cipher TLS_AES_256_GCM_SHA384"
+    },
+    {
+      "id": "BHTTPS-03",
+      "check": "Server certificate is trusted and valid",
+      "status": "PASS",
+      "detail": "Certificate validation succeeded using the system trust store plus certs/healthlink.crt.pem"
+    },
+    {
+      "id": "BHTTPS-04",
+      "check": "Strict-Transport-Security header is present",
+      "status": "PASS",
+      "detail": "max-age=31536000"
+    },
+    {
+      "id": "BHTTPS-05",
+      "check": "Session cookies use the Secure attribute",
+      "status": "NOT TESTED",
+      "detail": "No Set-Cookie header received; test a response that issues a session cookie."
+    }
+  ]
+}

@@ -4,7 +4,7 @@
  "problem": "Dashboard/report aggregates are read-heavy; reading a periodically refreshed in-memory snapshot could offload the InnoDB primary.",
  "trials_per_workload": 30,
  "warmup": "2 executions per engine; InnoDB buffer pool is warm, single connection",
- "snapshot_load_ms": 89.9,
+ "snapshot_load_ms": 80.8,
  "snapshot_rows": {
   "m_services": 4,
   "m_visits": 10684,
@@ -18,29 +18,29 @@
  "results": [
   {
    "workload": "visits per service (90 d)",
-   "disk_ms": 3.066,
-   "memory_ms": 2.31,
-   "speedup_x": 1.33,
+   "disk_ms": 3.071,
+   "memory_ms": 2.325,
+   "speedup_x": 1.32,
    "trials": 30
   },
   {
    "workload": "daily visit trend (90 d)",
-   "disk_ms": 1.639,
-   "memory_ms": 1.19,
-   "speedup_x": 1.38,
+   "disk_ms": 1.701,
+   "memory_ms": 1.284,
+   "speedup_x": 1.32,
    "trials": 30
   },
   {
    "workload": "average wait by service (90 d)",
-   "disk_ms": 10.765,
-   "memory_ms": 3.961,
-   "speedup_x": 2.72,
+   "disk_ms": 10.926,
+   "memory_ms": 4.082,
+   "speedup_x": 2.68,
    "trials": 30
   },
   {
    "workload": "SMS events by type",
-   "disk_ms": 10.299,
-   "memory_ms": 6.789,
+   "disk_ms": 10.35,
+   "memory_ms": 6.825,
    "speedup_x": 1.52,
    "trials": 30
   }

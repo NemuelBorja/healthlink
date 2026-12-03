@@ -25,5 +25,4 @@ Status key: Implemented / Partly implemented / Not implemented. Numbers come fro
 
 
 ## Known evidence defect (code fixed; evidence must be regenerated)
-`tools/benchmark.py` `write_cost()` used to insert 5,000 visits and call `conn.rollback()`, but `database.py` opens connections with `autocommit=True`, so the rollback did nothing. Every earlier benchmark run left 10,000 orphan visit rows in the source schema (110,684 visits vs 10,684 tickets), and the benchmark, ETL, DR and emerging evidence inherit that inflated dataset (E-DB-02 says 10,684).
 Fixed: `write_cost()` now opens a real transaction (`start_transaction()`), rolls back in `finally`, and raises if the `visits` row count changed. The existing database is still polluted. Reseed, then re-run so every evidence file reports one dataset: `python tools/seed_data.py --reset --yes` then `python tools/run_all.py`.

@@ -17,7 +17,7 @@
      "code": "GC-001",
      "counter": "2"
     },
-    "created_at": "2026-12-03T20:31:24"
+    "created_at": "2026-12-03T20:45:32"
    }
   },
   "TC-NOSQL-02 filter": {
@@ -32,7 +32,7 @@
       "code": "GC-001",
       "counter": "2"
      },
-     "created_at": "2026-12-03T20:31:24",
+     "created_at": "2026-12-03T20:45:32",
      "doc_id": 2
     }
    ],

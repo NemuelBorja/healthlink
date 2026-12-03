@@ -53,6 +53,12 @@ def run(conn=None):
             d = dt.date.fromisoformat(day); date_rows.append((dkey(day), day, d.year, d.month, d.strftime('%Y-%m'), d.day, d.weekday(), d.strftime('%a'), 1 if d.weekday() >= 5 else 0))
         # ---- load (idempotent upsert, one transaction)
         _upsert(k, 'dim_date', ['date_key', 'full_date', 'year', 'month', 'month_label', 'day', 'weekday', 'weekday_name', 'is_weekend'], date_rows)
+        
+        # Remove stale facts from previous source datasets.
+        k.execute('DELETE FROM fact_visits')
+        k.execute('DELETE FROM fact_appointments')
+
+        
         _upsert(k, 'fact_visits', ['visit_id', 'date_key', 'service_key', 'patient_key', 'center_key', 'via_appointment', 'wait_min', 'service_min'], good_v)
         _upsert(k, 'fact_appointments', ['appointment_id', 'date_key', 'service_key', 'patient_key', 'center_key', 'status', 'is_no_show'], good_a)
         if rejects: k.executemany('INSERT INTO etl_rejects(run_id,source,source_id,reason,`at`) VALUES(%s,%s,%s,%s,%s)', rejects)

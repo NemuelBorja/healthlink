@@ -1,6 +1,6 @@
 # Database role tests (E-SEC-02)
 
-Run 2026-12-03T20:32:03+08:00 on schema `healthlink`. Denied = refused by MySQL for privileges. Skipped: none.
+Run 2026-12-03T20:45:35+08:00 on schema `healthlink`. Denied = refused by MySQL for privileges. Skipped: none.
 
 | Role | Operation | Expected | Actual | Result | MySQL message |
 |---|---|---|---|---|---|

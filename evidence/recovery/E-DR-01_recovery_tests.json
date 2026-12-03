@@ -5,15 +5,15 @@
    "patients": 5000,
    "audit_log": 0
   },
-  "backup_file": "healthlink_20261203_203102_726679.sql",
-  "sha256": "96ad4a853363f11e22a505a31650415cca3d6cdd36129a19d281654069e6fcb7",
-  "backup_seconds": 0.295,
-  "backup_bytes": 11723302,
+  "backup_file": "healthlink_20261203_204433_839879.sql",
+  "sha256": "9147873a9b9bf2406bd689245981b79617aaa7cb09839a81653e549445f77aac",
+  "backup_seconds": 1.045,
+  "backup_bytes": 11725578,
   "failure": "primary schema dropped after 25 post-backup writes (simulated)",
-  "time_stopped": "2026-12-03T20:31:03.034+08:00",
-  "time_restored": "2026-12-03T20:31:07.568+08:00",
-  "restore_seconds": 4.258,
-  "downtime_seconds": 4.533,
+  "time_stopped": "2026-12-03T20:44:34.900+08:00",
+  "time_restored": "2026-12-03T20:44:52.769+08:00",
+  "restore_seconds": 17.261,
+  "downtime_seconds": 17.869,
   "restored_matches_backup_state": true,
   "rows_lost_since_backup": 25,
   "integrity_check": "ok",
@@ -22,23 +22,23 @@
  },
  "TC-DR-03": {
   "replication_mode": "asynchronous snapshot (mysqldump logical copy into a replica schema)",
-  "initial_sync_seconds": 4.461,
+  "initial_sync_seconds": 26.917,
   "identical_after_sync": true,
-  "rows_compared": 195281,
+  "rows_compared": 195283,
   "differences_after_10_new_writes": {
    "visits": [
     10694,
     10684
    ]
   },
-  "replication_lag_seconds": 6.068,
+  "replication_lag_seconds": 6.65,
   "identical_after_resync": true,
   "pass": true
  },
  "TC-DR-02": {
   "failure": "primary schema dropped (simulated outage)",
-  "time_stopped": "2026-12-03T20:31:21.004+08:00",
-  "service_on_replica_after_seconds": 0.969,
+  "time_stopped": "2026-12-03T20:45:29.265+08:00",
+  "service_on_replica_after_seconds": 1.045,
   "application_status": {
    "login": 200,
    "write": 200

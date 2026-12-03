@@ -45,4 +45,4 @@ tests/test_healthlink.py::test_TC_SP_01_booking_procedure_inserts_and_rejects_du
 tests/test_healthlink.py::test_TC_SP_02_booking_procedure_enforces_slot_capacity PASSED [ 97%]
 tests/test_healthlink.py::test_TC_SP_03_complete_ticket_procedure_creates_visit_once PASSED [100%]
 
-======================== 40 passed, 1 skipped in 9.31s ========================
+======================= 40 passed, 1 skipped in 29.83s ========================
