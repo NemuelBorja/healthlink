@@ -1,0 +1,283 @@
+{
+ "run_at": "2026-12-03T19:59:54+08:00",
+ "schema": "healthlink",
+ "skipped": [],
+ "transport": {
+  "hl_staff": {
+   "account": "hl_db_staff",
+   "active_role": "`hl_staff`@`%`",
+   "tls_version": "TLSv1.3",
+   "cipher": "TLS_AES_128_GCM_SHA256"
+  },
+  "hl_manager": {
+   "account": "hl_db_manager",
+   "active_role": "`hl_manager`@`%`",
+   "tls_version": "TLSv1.3",
+   "cipher": "TLS_AES_128_GCM_SHA256"
+  },
+  "hl_admin": {
+   "account": "hl_db_admin",
+   "active_role": "`hl_admin`@`%`",
+   "tls_version": "TLSv1.3",
+   "cipher": "TLS_AES_128_GCM_SHA256"
+  },
+  "hl_app": {
+   "account": "hl_app",
+   "active_role": "`hl_app`@`%`",
+   "tls_version": "TLSv1.3",
+   "cipher": "TLS_AES_128_GCM_SHA256"
+  }
+ },
+ "encryption_at_rest": {
+  "tables": 22,
+  "encrypted_tables": 0,
+  "require_secure_transport": 0
+ },
+ "cases": [
+  {
+   "role": "hl_staff",
+   "case": "read patients",
+   "sql": "SELECT COUNT(*) FROM patients",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_staff",
+   "case": "update appointments",
+   "sql": "UPDATE appointments SET status=status WHERE id=0",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_staff",
+   "case": "run completion procedure",
+   "sql": "CALL sp_complete_ticket(0, 0, 'n', @v)",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "1644: ticket not found",
+   "pass": true
+  },
+  {
+   "role": "hl_staff",
+   "case": "read sms log",
+   "sql": "SELECT COUNT(*) FROM sms_outbox",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: SELECT command denied to user 'hl_db_staff'@'localhost' for table 'sms_outbox'",
+   "pass": true
+  },
+  {
+   "role": "hl_staff",
+   "case": "read users table",
+   "sql": "SELECT COUNT(*) FROM users",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: SELECT command denied to user 'hl_db_staff'@'localhost' for table 'users'",
+   "pass": true
+  },
+  {
+   "role": "hl_staff",
+   "case": "delete a visit",
+   "sql": "DELETE FROM visits WHERE id=0",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: DELETE command denied to user 'hl_db_staff'@'localhost' for table 'visits'",
+   "pass": true
+  },
+  {
+   "role": "hl_staff",
+   "case": "edit an advisory",
+   "sql": "UPDATE advisories SET title=title WHERE id=0",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: UPDATE command denied to user 'hl_db_staff'@'localhost' for table 'advisories'",
+   "pass": true
+  },
+  {
+   "role": "hl_staff",
+   "case": "read audit log detail",
+   "sql": "SELECT action FROM audit_log LIMIT 1",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1143: SELECT command denied to user 'hl_db_staff'@'localhost' for column 'action' in table 'audit_log'",
+   "pass": true
+  },
+  {
+   "role": "hl_staff",
+   "case": "update audit log",
+   "sql": "UPDATE audit_log SET detail=detail WHERE id=0",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: UPDATE command denied to user 'hl_db_staff'@'localhost' for table 'audit_log'",
+   "pass": true
+  },
+  {
+   "role": "hl_staff",
+   "case": "read warehouse fact",
+   "sql": "SELECT COUNT(*) FROM fact_visits",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: SELECT command denied to user 'hl_db_staff'@'localhost' for table 'fact_visits'",
+   "pass": true
+  },
+  {
+   "role": "hl_staff",
+   "case": "create a table",
+   "sql": "CREATE TABLE zz_probe (id INT)",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: CREATE command denied to user 'hl_db_staff'@'localhost' for table 'zz_probe'",
+   "pass": true
+  },
+  {
+   "role": "hl_manager",
+   "case": "read sms log",
+   "sql": "SELECT COUNT(*) FROM sms_outbox",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_manager",
+   "case": "edit an advisory",
+   "sql": "UPDATE advisories SET title=title WHERE id=0",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_manager",
+   "case": "read warehouse fact",
+   "sql": "SELECT COUNT(*) FROM fact_visits",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_manager",
+   "case": "refresh warehouse",
+   "sql": "DELETE FROM etl_rejects WHERE run_id=0",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_manager",
+   "case": "read users table",
+   "sql": "SELECT COUNT(*) FROM users",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: SELECT command denied to user 'hl_db_manager'@'localhost' for table 'users'",
+   "pass": true
+  },
+  {
+   "role": "hl_manager",
+   "case": "read audit log detail",
+   "sql": "SELECT action FROM audit_log LIMIT 1",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1143: SELECT command denied to user 'hl_db_manager'@'localhost' for column 'action' in table 'audit_log'",
+   "pass": true
+  },
+  {
+   "role": "hl_manager",
+   "case": "delete a patient",
+   "sql": "DELETE FROM patients WHERE id=0",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: DELETE command denied to user 'hl_db_manager'@'localhost' for table 'patients'",
+   "pass": true
+  },
+  {
+   "role": "hl_manager",
+   "case": "create a table",
+   "sql": "CREATE TABLE zz_probe (id INT)",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: CREATE command denied to user 'hl_db_manager'@'localhost' for table 'zz_probe'",
+   "pass": true
+  },
+  {
+   "role": "hl_admin",
+   "case": "read users table",
+   "sql": "SELECT COUNT(*) FROM users",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_admin",
+   "case": "read audit log",
+   "sql": "SELECT COUNT(*) FROM audit_log",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_admin",
+   "case": "manage centers",
+   "sql": "UPDATE centers SET name=name WHERE id=0",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_admin",
+   "case": "DDL: create and drop probe table",
+   "sql": "DDL",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_admin",
+   "case": "grant privileges to others",
+   "sql": "GRANT SELECT ON healthlink.patients TO hl_staff",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: GRANT command denied to user 'hl_db_admin'@'localhost' for table 'patients'",
+   "pass": true
+  },
+  {
+   "role": "hl_app",
+   "case": "normal DML",
+   "sql": "UPDATE patients SET guardian=guardian WHERE id=0",
+   "expected": "allow",
+   "actual": "allow",
+   "detail": "",
+   "pass": true
+  },
+  {
+   "role": "hl_app",
+   "case": "create a table",
+   "sql": "CREATE TABLE zz_probe (id INT)",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: CREATE command denied to user 'hl_app'@'localhost' for table 'zz_probe'",
+   "pass": true
+  },
+  {
+   "role": "hl_app",
+   "case": "drop a table",
+   "sql": "DROP TABLE zz_probe_missing",
+   "expected": "deny",
+   "actual": "deny",
+   "detail": "1142: DROP command denied to user 'hl_app'@'localhost' for table 'zz_probe_missing'",
+   "pass": true
+  }
+ ],
+ "passed": 27,
+ "failed": 0
+}

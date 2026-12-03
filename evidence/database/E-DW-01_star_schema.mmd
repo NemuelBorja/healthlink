@@ -1,0 +1,59 @@
+erDiagram
+    dim_center ||--o{ fact_appointments : "center_key"
+    dim_date ||--o{ fact_appointments : "date_key"
+    dim_patient ||--o{ fact_appointments : "patient_key"
+    dim_service ||--o{ fact_appointments : "service_key"
+    dim_center ||--o{ fact_visits : "center_key"
+    dim_date ||--o{ fact_visits : "date_key"
+    dim_patient ||--o{ fact_visits : "patient_key"
+    dim_service ||--o{ fact_visits : "service_key"
+    dim_center {
+        bigint center_key PK
+        bigint center_id
+        varchar code
+        varchar name
+        varchar barangay
+    }
+    dim_date {
+        int date_key PK
+        varchar full_date
+        int year
+        int month
+        varchar month_label
+        int day
+        int weekday
+        varchar weekday_name
+        tinyint is_weekend
+    }
+    dim_patient {
+        bigint patient_key PK
+        bigint patient_id
+        varchar sex
+        varchar age_group
+        varchar barangay
+    }
+    dim_service {
+        bigint service_key PK
+        bigint service_id
+        varchar code
+        varchar name
+    }
+    fact_appointments {
+        bigint appointment_id PK
+        int date_key
+        bigint service_key
+        bigint patient_key
+        bigint center_key
+        varchar status
+        tinyint is_no_show
+    }
+    fact_visits {
+        bigint visit_id PK
+        int date_key
+        bigint service_key
+        bigint patient_key
+        bigint center_key
+        tinyint via_appointment
+        double wait_min
+        double service_min
+    }

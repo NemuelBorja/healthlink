@@ -1,0 +1,147 @@
+erDiagram
+    users ||--o{ advisories : "created_by"
+    patients ||--o{ appointments : "patient_id"
+    services ||--o{ appointments : "service_id"
+    users ||--o{ audit_log : "user_id"
+    services ||--o{ availability : "service_id"
+    centers ||--o{ center_modules : "center_id"
+    module_catalog ||--o{ center_modules : "module_id"
+    module_catalog ||--o{ module_dependencies : "depends_on"
+    module_catalog ||--o{ module_dependencies : "module_id"
+    patients ||--o{ sms_outbox : "patient_id"
+    appointments ||--o{ tickets : "appointment_id"
+    patients ||--o{ tickets : "patient_id"
+    services ||--o{ tickets : "service_id"
+    patients ||--o{ visits : "patient_id"
+    services ||--o{ visits : "service_id"
+    tickets ||--o{ visits : "ticket_id"
+    users ||--o{ visits : "handled_by"
+    advisories {
+        bigint id PK
+        varchar title
+        text body
+        varchar kind
+        varchar status
+        varchar valid_on
+        bigint created_by
+        varchar created_at
+    }
+    appointments {
+        bigint id PK
+        varchar ref
+        bigint patient_id
+        bigint service_id
+        varchar day
+        varchar slot
+        varchar status
+        varchar created_at
+    }
+    audit_log {
+        bigint id PK
+        bigint user_id
+        varchar action
+        varchar entity
+        bigint entity_id
+        varchar at
+        text detail
+        varchar ip
+        varchar prev_hash
+        varchar row_hash
+    }
+    availability {
+        bigint service_id PK
+        varchar day PK
+        varchar status
+        text note
+    }
+    center_modules {
+        bigint center_id PK
+        varchar module_id PK
+        varchar status
+        varchar config
+        varchar installed_at
+    }
+    centers {
+        bigint id PK
+        varchar code
+        varchar name
+        varchar barangay
+        varchar address
+        varchar contact
+        varchar operating_hours
+        varchar status
+        varchar created_at
+    }
+    module_catalog {
+        varchar id PK
+        varchar name
+        text description
+        varchar category
+        varchar dependencies
+        tinyint active
+    }
+    module_dependencies {
+        varchar module_id PK
+        varchar depends_on PK
+    }
+    patients {
+        bigint id PK
+        varchar patient_no
+        varchar full_name
+        varchar birthdate
+        varchar sex
+        varchar barangay
+        varchar mobile
+        varchar guardian
+        varchar created_at
+    }
+    services {
+        bigint id PK
+        varchar code
+        varchar name
+        varchar open_time
+        varchar close_time
+        int slot_minutes
+        int capacity_per_slot
+        tinyint active
+    }
+    sms_outbox {
+        bigint id PK
+        bigint patient_id
+        varchar mobile
+        varchar event
+        text message
+        varchar status
+        varchar created_at
+    }
+    tickets {
+        bigint id PK
+        varchar code
+        bigint service_id
+        varchar day
+        int seq
+        bigint patient_id
+        bigint appointment_id
+        varchar status
+        varchar counter
+        varchar created_at
+        varchar called_at
+        varchar finished_at
+    }
+    users {
+        bigint id PK
+        varchar username
+        varchar password_hash
+        varchar full_name
+        varchar role
+        tinyint active
+    }
+    visits {
+        bigint id PK
+        bigint patient_id
+        bigint service_id
+        varchar day
+        bigint ticket_id
+        bigint handled_by
+        text remarks
+    }

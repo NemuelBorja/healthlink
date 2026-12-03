@@ -1,0 +1,114 @@
+{
+ "environment": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+  "python": "3.14.2",
+  "mysql": "8.4.13",
+  "schema": "healthlink",
+  "runs_per_query": 15,
+  "warmup": "2 executions, same connection (warm InnoDB buffer pool)",
+  "concurrency": "single connection",
+  "rows": {
+   "patients": 5000,
+   "appointments": 10537,
+   "tickets": 10684,
+   "visits": 10684,
+   "sms_outbox": 31905
+  },
+  "bytes_used_without_indexes": 18776064,
+  "bytes_used_with_indexes": 20365312,
+  "insert_5000_visits_ms_without_indexes": 71.5,
+  "insert_5000_visits_ms_with_indexes": 81.0,
+  "date_window": [
+   "2026-11-03",
+   "2026-12-02"
+  ],
+  "baseline_note": "FK-backing indexes cannot be dropped in InnoDB; \"before\" keeps a single-column FK index where a 003 index backed a foreign key"
+ },
+ "results": [
+  {
+   "query": "Q-01",
+   "purpose": "Patient identity lookup at booking (200 lookups/run)",
+   "rows": 5000,
+   "before_ms": 316.531,
+   "after_ms": 33.676,
+   "change_pct": 89.4,
+   "plan_before": [
+    "patients: type=ALL key=None rows~4910 extra=Using where"
+   ],
+   "plan_after": [
+    "patients: type=const key=uq_patients_name_birthdate rows~1"
+   ],
+   "sql_before": "SELECT * FROM patients WHERE lower(full_name)=lower(%s) AND birthdate=%s",
+   "sql_after": "SELECT * FROM patients WHERE full_name=%s AND birthdate=%s"
+  },
+  {
+   "query": "Q-02",
+   "purpose": "Report: visits per service, last 30 days (JOIN + GROUP BY)",
+   "rows": 10684,
+   "before_ms": 3.385,
+   "after_ms": 1.32,
+   "change_pct": 61.0,
+   "plan_before": [
+    "s: type=ALL key=None rows~4 extra=Using temporary",
+    "v: type=ref key=fk_visits_service rows~2701 extra=Using where"
+   ],
+   "plan_after": [
+    "v: type=range key=ix_visits_day_service rows~1811 extra=Using where; Using index; Using temporary",
+    "s: type=eq_ref key=PRIMARY rows~1"
+   ],
+   "sql_before": "SELECT s.name,COUNT(*) n FROM visits v JOIN services s ON s.id=v.service_id WHERE v.`day` BETWEEN %s AND %s GROUP BY s.name",
+   "sql_after": "SELECT s.name,COUNT(*) n FROM visits v JOIN services s ON s.id=v.service_id WHERE v.`day` BETWEEN %s AND %s GROUP BY s.name"
+  },
+  {
+   "query": "Q-03",
+   "purpose": "Report: appointment status counts, last 30 days",
+   "rows": 10537,
+   "before_ms": 2.507,
+   "after_ms": 1.078,
+   "change_pct": 57.0,
+   "plan_before": [
+    "appointments: type=ALL key=None rows~10370 extra=Using where; Using temporary"
+   ],
+   "plan_after": [
+    "appointments: type=range key=ix_appt_day_status rows~1799 extra=Using where; Using index; Using temporary"
+   ],
+   "sql_before": "SELECT status,COUNT(*) n FROM appointments WHERE `day` BETWEEN %s AND %s GROUP BY status",
+   "sql_after": "SELECT status,COUNT(*) n FROM appointments WHERE `day` BETWEEN %s AND %s GROUP BY status"
+  },
+  {
+   "query": "Q-04",
+   "purpose": "Patient visit history (200 patients/run)",
+   "rows": 10684,
+   "before_ms": 38.71,
+   "after_ms": 36.35,
+   "change_pct": 6.1,
+   "plan_before": [
+    "v: type=ref key=fkb_ix_visits_patient_day rows~48 extra=Using filesort",
+    "s: type=eq_ref key=PRIMARY rows~1"
+   ],
+   "plan_after": [
+    "v: type=ref key=ix_visits_patient_day rows~48 extra=Backward index scan",
+    "s: type=eq_ref key=PRIMARY rows~1"
+   ],
+   "sql_before": "SELECT v.`day`,s.name FROM visits v JOIN services s ON s.id=v.service_id WHERE v.patient_id=%s ORDER BY v.`day` DESC",
+   "sql_after": "SELECT v.`day`,s.name FROM visits v JOIN services s ON s.id=v.service_id WHERE v.patient_id=%s ORDER BY v.`day` DESC"
+  },
+  {
+   "query": "Q-05",
+   "purpose": "Report: average waiting time, last 30 days",
+   "rows": 10684,
+   "before_ms": 3.021,
+   "after_ms": 2.505,
+   "change_pct": 17.1,
+   "plan_before": [
+    "tickets: type=ALL key=None rows~10692 extra=Using where"
+   ],
+   "plan_after": [
+    "tickets: type=range key=ix_tickets_day rows~1811 extra=Using index condition"
+   ],
+   "sql_before": "SELECT ROUND(AVG(TIMESTAMPDIFF(SECOND,created_at,called_at)/60),1) FROM tickets WHERE called_at IS NOT NULL AND `day` BETWEEN %s AND %s",
+   "sql_after": "SELECT ROUND(AVG(TIMESTAMPDIFF(SECOND,created_at,called_at)/60),1) FROM tickets WHERE called_at IS NOT NULL AND `day` BETWEEN %s AND %s"
+  }
+ ]
+}

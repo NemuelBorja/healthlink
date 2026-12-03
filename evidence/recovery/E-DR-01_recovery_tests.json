@@ -1,0 +1,56 @@
+{
+ "TC-DR-01": {
+  "initial_state": {
+   "visits": 10684,
+   "patients": 5000,
+   "audit_log": 0
+  },
+  "backup_file": "healthlink_20261203_195455_502198.sql",
+  "sha256": "7b6cdf20afa0e83be2cb77eebca5a971807b9923399f292ce0ec854aa3dfd4ed",
+  "backup_seconds": 0.253,
+  "backup_bytes": 11720913,
+  "failure": "primary schema dropped after 25 post-backup writes (simulated)",
+  "time_stopped": "2026-12-03T19:54:55.769+08:00",
+  "time_restored": "2026-12-03T19:55:00.689+08:00",
+  "restore_seconds": 4.598,
+  "downtime_seconds": 4.92,
+  "restored_matches_backup_state": true,
+  "rows_lost_since_backup": 25,
+  "integrity_check": "ok",
+  "checksum_ok": true,
+  "pass": true
+ },
+ "TC-DR-03": {
+  "replication_mode": "asynchronous snapshot (mysqldump logical copy into a replica schema)",
+  "initial_sync_seconds": 4.874,
+  "identical_after_sync": true,
+  "rows_compared": 195279,
+  "differences_after_10_new_writes": {
+   "visits": [
+    10694,
+    10684
+   ]
+  },
+  "replication_lag_seconds": 6.336,
+  "identical_after_resync": true,
+  "pass": true
+ },
+ "TC-DR-02": {
+  "failure": "primary schema dropped (simulated outage)",
+  "time_stopped": "2026-12-03T19:55:14.786+08:00",
+  "service_on_replica_after_seconds": 0.95,
+  "application_status": {
+   "login": 200,
+   "write": 200
+  },
+  "writes_not_yet_replicated": 7,
+  "failover_method": "manual: start application with DB_NAME pointing to the replica schema",
+  "pass": true
+ },
+ "environment": {
+  "mysql": "8.4.13",
+  "source_schema": "healthlink",
+  "timezone": "Malay Peninsula Standard Time",
+  "db_rows_visits": 10684
+ }
+}

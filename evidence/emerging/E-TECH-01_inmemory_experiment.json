@@ -1,0 +1,49 @@
+{
+ "technology": "MySQL 8.4.13 MEMORY storage engine (per-session TEMPORARY tables with BTREE indexes) vs InnoDB",
+ "schema": "healthlink",
+ "problem": "Dashboard/report aggregates are read-heavy; reading a periodically refreshed in-memory snapshot could offload the InnoDB primary.",
+ "trials_per_workload": 30,
+ "warmup": "2 executions per engine; InnoDB buffer pool is warm, single connection",
+ "snapshot_load_ms": 84.8,
+ "snapshot_rows": {
+  "m_services": 4,
+  "m_visits": 10684,
+  "m_tickets": 10684,
+  "m_sms": 31905
+ },
+ "date_window": [
+  "2026-09-04",
+  "2026-12-02"
+ ],
+ "results": [
+  {
+   "workload": "visits per service (90 d)",
+   "disk_ms": 3.076,
+   "memory_ms": 2.318,
+   "speedup_x": 1.33,
+   "trials": 30
+  },
+  {
+   "workload": "daily visit trend (90 d)",
+   "disk_ms": 1.615,
+   "memory_ms": 1.183,
+   "speedup_x": 1.37,
+   "trials": 30
+  },
+  {
+   "workload": "average wait by service (90 d)",
+   "disk_ms": 10.611,
+   "memory_ms": 3.933,
+   "speedup_x": 2.7,
+   "trials": 30
+  },
+  {
+   "workload": "SMS events by type",
+   "disk_ms": 10.268,
+   "memory_ms": 6.728,
+   "speedup_x": 1.53,
+   "trials": 30
+  }
+ ],
+ "tradeoff": "Snapshot is stale until reloaded, costs RAM for the copied columns, is lost on disconnect/restart, MEMORY tables cannot hold TEXT/BLOB columns, and writes still go to InnoDB. With a warm buffer pool the same data is already in RAM, so a large gain is not expected."
+}
