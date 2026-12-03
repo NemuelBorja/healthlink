@@ -1,6 +1,6 @@
 # Database role tests (E-SEC-02)
 
-Run 2026-12-03T19:59:54+08:00 on schema `healthlink`. Denied = refused by MySQL for privileges. Skipped: none.
+Run 2026-12-03T20:32:03+08:00 on schema `healthlink`. Denied = refused by MySQL for privileges. Skipped: none.
 
 | Role | Operation | Expected | Actual | Result | MySQL message |
 |---|---|---|---|---|---|
@@ -41,4 +41,4 @@ Run 2026-12-03T19:59:54+08:00 on schema `healthlink`. Denied = refused by MySQL 
 | hl_admin | hl_db_admin | `hl_admin`@`%` | TLSv1.3 | TLS_AES_128_GCM_SHA256 |
 | hl_app | hl_app | `hl_app`@`%` | TLSv1.3 | TLS_AES_128_GCM_SHA256 |
 
-Tables: 22; encrypted at rest: 0; require_secure_transport = 0.
+Tables: 22; encrypted at rest: 7; require_secure_transport = 1.

@@ -17,8 +17,8 @@
   },
   "bytes_used_without_indexes": 18776064,
   "bytes_used_with_indexes": 20365312,
-  "insert_5000_visits_ms_without_indexes": 71.5,
-  "insert_5000_visits_ms_with_indexes": 81.0,
+  "insert_5000_visits_ms_without_indexes": 66.0,
+  "insert_5000_visits_ms_with_indexes": 78.2,
   "date_window": [
    "2026-11-03",
    "2026-12-02"
@@ -30,11 +30,11 @@
    "query": "Q-01",
    "purpose": "Patient identity lookup at booking (200 lookups/run)",
    "rows": 5000,
-   "before_ms": 316.531,
-   "after_ms": 33.676,
-   "change_pct": 89.4,
+   "before_ms": 316.983,
+   "after_ms": 32.003,
+   "change_pct": 89.9,
    "plan_before": [
-    "patients: type=ALL key=None rows~4910 extra=Using where"
+    "patients: type=ALL key=None rows~4899 extra=Using where"
    ],
    "plan_after": [
     "patients: type=const key=uq_patients_name_birthdate rows~1"
@@ -46,12 +46,12 @@
    "query": "Q-02",
    "purpose": "Report: visits per service, last 30 days (JOIN + GROUP BY)",
    "rows": 10684,
-   "before_ms": 3.385,
-   "after_ms": 1.32,
+   "before_ms": 3.391,
+   "after_ms": 1.322,
    "change_pct": 61.0,
    "plan_before": [
     "s: type=ALL key=None rows~4 extra=Using temporary",
-    "v: type=ref key=fk_visits_service rows~2701 extra=Using where"
+    "v: type=ref key=fk_visits_service rows~2640 extra=Using where"
    ],
    "plan_after": [
     "v: type=range key=ix_visits_day_service rows~1811 extra=Using where; Using index; Using temporary",
@@ -64,11 +64,11 @@
    "query": "Q-03",
    "purpose": "Report: appointment status counts, last 30 days",
    "rows": 10537,
-   "before_ms": 2.507,
-   "after_ms": 1.078,
-   "change_pct": 57.0,
+   "before_ms": 2.491,
+   "after_ms": 1.088,
+   "change_pct": 56.3,
    "plan_before": [
-    "appointments: type=ALL key=None rows~10370 extra=Using where; Using temporary"
+    "appointments: type=ALL key=None rows~10640 extra=Using where; Using temporary"
    ],
    "plan_after": [
     "appointments: type=range key=ix_appt_day_status rows~1799 extra=Using where; Using index; Using temporary"
@@ -80,9 +80,9 @@
    "query": "Q-04",
    "purpose": "Patient visit history (200 patients/run)",
    "rows": 10684,
-   "before_ms": 38.71,
-   "after_ms": 36.35,
-   "change_pct": 6.1,
+   "before_ms": 35.172,
+   "after_ms": 35.692,
+   "change_pct": -1.5,
    "plan_before": [
     "v: type=ref key=fkb_ix_visits_patient_day rows~48 extra=Using filesort",
     "s: type=eq_ref key=PRIMARY rows~1"
@@ -98,9 +98,9 @@
    "query": "Q-05",
    "purpose": "Report: average waiting time, last 30 days",
    "rows": 10684,
-   "before_ms": 3.021,
-   "after_ms": 2.505,
-   "change_pct": 17.1,
+   "before_ms": 2.958,
+   "after_ms": 2.485,
+   "change_pct": 16.0,
    "plan_before": [
     "tickets: type=ALL key=None rows~10692 extra=Using where"
    ],

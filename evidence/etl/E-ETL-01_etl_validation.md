@@ -1,5 +1,5 @@
 # ETL and warehouse validation (Appendix E)
-Run 2026-12-03T19:55:16+08:00 → 2026-12-03T19:55:17+08:00. Source 10684 visits, 10537 appointments. Loaded 10684 / 10537; rejected 0. First-run duration 0.655 s.
+Run 2026-12-03T20:31:22+08:00 → 2026-12-03T20:31:23+08:00. Source 10684 visits, 10537 appointments. Loaded 10684 / 10537; rejected 0. First-run duration 0.893 s.
 
 | Check | Rule | Source | Warehouse | Result |
 |---|---|---|---|---|

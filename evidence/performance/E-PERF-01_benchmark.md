@@ -4,11 +4,11 @@ Improvement = (before − after) / before × 100. Median of 15 runs.
 
 | Query | Purpose | Rows in table | Before median (ms) | After median (ms) | Change (%) | Plan before → after |
 |---|---|---|---|---|---|---|
-| Q-01 | Patient identity lookup at booking (200 lookups/run) | 5000 | 316.53 | 33.68 | 89.4 | patients: type=ALL key=None rows~4910 extra=Using where → patients: type=const key=uq_patients_name_birthdate rows~1 |
-| Q-02 | Report: visits per service, last 30 days (JOIN + GROUP BY) | 10684 | 3.38 | 1.32 | 61.0 | s: type=ALL key=None rows~4 extra=Using temporary; v: type=ref key=fk_visits_ser → v: type=range key=ix_visits_day_service rows~1811 extra=Using where; Using index |
-| Q-03 | Report: appointment status counts, last 30 days | 10537 | 2.51 | 1.08 | 57.0 | appointments: type=ALL key=None rows~10370 extra=Using where; Using temporary → appointments: type=range key=ix_appt_day_status rows~1799 extra=Using where; Usi |
-| Q-04 | Patient visit history (200 patients/run) | 10684 | 38.71 | 36.35 | 6.1 | v: type=ref key=fkb_ix_visits_patient_day rows~48 extra=Using filesort; s: type= → v: type=ref key=ix_visits_patient_day rows~48 extra=Backward index scan; s: type |
-| Q-05 | Report: average waiting time, last 30 days | 10684 | 3.02 | 2.51 | 17.1 | tickets: type=ALL key=None rows~10692 extra=Using where → tickets: type=range key=ix_tickets_day rows~1811 extra=Using index condition |
+| Q-01 | Patient identity lookup at booking (200 lookups/run) | 5000 | 316.98 | 32.00 | 89.9 | patients: type=ALL key=None rows~4899 extra=Using where → patients: type=const key=uq_patients_name_birthdate rows~1 |
+| Q-02 | Report: visits per service, last 30 days (JOIN + GROUP BY) | 10684 | 3.39 | 1.32 | 61.0 | s: type=ALL key=None rows~4 extra=Using temporary; v: type=ref key=fk_visits_ser → v: type=range key=ix_visits_day_service rows~1811 extra=Using where; Using index |
+| Q-03 | Report: appointment status counts, last 30 days | 10537 | 2.49 | 1.09 | 56.3 | appointments: type=ALL key=None rows~10640 extra=Using where; Using temporary → appointments: type=range key=ix_appt_day_status rows~1799 extra=Using where; Usi |
+| Q-04 | Patient visit history (200 patients/run) | 10684 | 35.17 | 35.69 | -1.5 (regression) | v: type=ref key=fkb_ix_visits_patient_day rows~48 extra=Using filesort; s: type= → v: type=ref key=ix_visits_patient_day rows~48 extra=Backward index scan; s: type |
+| Q-05 | Report: average waiting time, last 30 days | 10684 | 2.96 | 2.48 | 16.0 | tickets: type=ALL key=None rows~10692 extra=Using where → tickets: type=range key=ix_tickets_day rows~1811 extra=Using index condition |
 
 ## Environment and tradeoff
 ```json
@@ -30,8 +30,8 @@ Improvement = (before − after) / before × 100. Median of 15 runs.
  },
  "bytes_used_without_indexes": 18776064,
  "bytes_used_with_indexes": 20365312,
- "insert_5000_visits_ms_without_indexes": 71.5,
- "insert_5000_visits_ms_with_indexes": 81.0,
+ "insert_5000_visits_ms_without_indexes": 66.0,
+ "insert_5000_visits_ms_with_indexes": 78.2,
  "date_window": [
   "2026-11-03",
   "2026-12-02"
@@ -44,7 +44,7 @@ Improvement = (before − after) / before × 100. Median of 15 runs.
 ### Q-01
 Before SQL: `SELECT * FROM patients WHERE lower(full_name)=lower(%s) AND birthdate=%s`
 
-Before plan: ['patients: type=ALL key=None rows~4910 extra=Using where']
+Before plan: ['patients: type=ALL key=None rows~4899 extra=Using where']
 
 After SQL: `SELECT * FROM patients WHERE full_name=%s AND birthdate=%s`
 
@@ -53,7 +53,7 @@ After plan: ['patients: type=const key=uq_patients_name_birthdate rows~1']
 ### Q-02
 Before SQL: `SELECT s.name,COUNT(*) n FROM visits v JOIN services s ON s.id=v.service_id WHERE v.`day` BETWEEN %s AND %s GROUP BY s.name`
 
-Before plan: ['s: type=ALL key=None rows~4 extra=Using temporary', 'v: type=ref key=fk_visits_service rows~2701 extra=Using where']
+Before plan: ['s: type=ALL key=None rows~4 extra=Using temporary', 'v: type=ref key=fk_visits_service rows~2640 extra=Using where']
 
 After SQL: `SELECT s.name,COUNT(*) n FROM visits v JOIN services s ON s.id=v.service_id WHERE v.`day` BETWEEN %s AND %s GROUP BY s.name`
 
@@ -62,7 +62,7 @@ After plan: ['v: type=range key=ix_visits_day_service rows~1811 extra=Using wher
 ### Q-03
 Before SQL: `SELECT status,COUNT(*) n FROM appointments WHERE `day` BETWEEN %s AND %s GROUP BY status`
 
-Before plan: ['appointments: type=ALL key=None rows~10370 extra=Using where; Using temporary']
+Before plan: ['appointments: type=ALL key=None rows~10640 extra=Using where; Using temporary']
 
 After SQL: `SELECT status,COUNT(*) n FROM appointments WHERE `day` BETWEEN %s AND %s GROUP BY status`
 

@@ -87,6 +87,13 @@ def test_TC_SEC_06_passwords_hashed_and_policy_enforced():
     assert P(client('admin'), '/api/users', {'username': 'weak', 'password': 'short', 'full_name': 'W', 'role': 'staff'}).status_code == 400
 def test_TC_SEC_07_csrf_header_required():
     assert A.app.test_client().post('/api/login', json={'username': 'admin', 'password': 'x'}).status_code == 403
+def test_TC_SEC_11_https_mode_sets_secure_cookie_and_hsts(monkeypatch):
+    c = A.app.test_client(); r0 = P(c, '/api/login', {'username': 'admin', 'password': PW['admin']})
+    assert r0.status_code == 200 and 'Strict-Transport-Security' not in r0.headers and 'Secure' not in r0.headers.get('Set-Cookie', '')   # plain-HTTP mode
+    monkeypatch.setattr(A, 'TLS_ON', True); monkeypatch.setitem(A.app.config, 'SESSION_COOKIE_SECURE', True)
+    r = P(A.app.test_client(), '/api/login', {'username': 'admin', 'password': PW['admin']})
+    assert r.status_code == 200 and 'max-age=' in r.headers.get('Strict-Transport-Security', '')
+    assert 'Secure' in r.headers.get('Set-Cookie', '') and 'HttpOnly' in r.headers.get('Set-Cookie', '')
 def test_TC_SEC_08_db_rejects_invalid_mobile():
     c = raw()
     with pytest.raises(mysql.connector.Error, match='invalid mobile'): c.execute("INSERT INTO patients(patient_no,full_name,birthdate,mobile,created_at) VALUES('X','N','2000-01-01','12345','now')")

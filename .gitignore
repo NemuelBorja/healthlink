@@ -23,3 +23,4 @@ __pycache__/
 # Old backups of source files
 *.backup
 *.sqlite-backup
+certs/

@@ -14,6 +14,7 @@ if n_patients < 100: run(['tools/seed_data.py'])
 rc = [run(['-m', 'pytest', 'tests', '-v', '-p', 'no:cacheprovider'], 'evidence/tests/E-TEST-01_pytest.log')]
 steps = [['tools/benchmark.py', '--yes'], ['tools/dr_tests.py'], ['tools/etl_evidence.py'], ['tools/nosql_demo.py'], ['tools/emerging.py'], ['tools/gen_docs.py']]
 if os.environ.get('HL_DB_ADMIN_PW'): steps.append(['tools/db_roles_check.py'])      # needs db/security/001_roles_and_grants.sql applied and the HL_*_PW variables set
+steps.append(['tools/tls_check.py'] + (['--url', os.environ['HEALTHLINK_CHECK_URL']] if os.environ.get('HEALTHLINK_CHECK_URL') else []))   # E-SEC-03: reports FAIL honestly until TLS is configured
 for step in steps: rc.append(run(step))
 idx = ['# Appendix F — Evidence index (generated)', '', '| Evidence ID | File |', '|---|---|']
 for f in sorted(glob.glob('evidence/**/*', recursive=True)):

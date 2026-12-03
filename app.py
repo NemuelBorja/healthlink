@@ -44,10 +44,28 @@ else:
     with open(kf) as f:
         app.secret_key = f.read().strip()
 
+# Browser <-> app transport security. Set HEALTHLINK_TLS_CERT and HEALTHLINK_TLS_KEY (PEM files; `python tools/make_dev_cert.py` creates a
+# self-signed pair for local use) to serve HTTPS directly. Set HEALTHLINK_BEHIND_TLS_PROXY=1 when a reverse proxy terminates TLS in front of the app.
+# In either case the session cookie gets the Secure flag and every response carries Strict-Transport-Security. Neither set = plain HTTP (local only).
+TLS_CERT, TLS_KEY = os.environ.get('HEALTHLINK_TLS_CERT'), os.environ.get('HEALTHLINK_TLS_KEY')
+if bool(TLS_CERT) != bool(TLS_KEY):
+    raise RuntimeError('Set both HEALTHLINK_TLS_CERT and HEALTHLINK_TLS_KEY, or neither')
+if TLS_CERT and not (os.path.isfile(TLS_CERT) and os.path.isfile(TLS_KEY)):
+    raise RuntimeError(f'TLS certificate or key file not found: {TLS_CERT}, {TLS_KEY}')
+TLS_ON = bool(TLS_CERT) or os.environ.get('HEALTHLINK_BEHIND_TLS_PROXY') == '1'
+
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE='Lax'
+    SESSION_COOKIE_SAMESITE='Lax',
+    SESSION_COOKIE_SECURE=TLS_ON
 )
+
+
+@app.after_request
+def _transport_headers(resp):
+    if TLS_ON:
+        resp.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
+    return resp
 
 
 class Err(Exception):
@@ -2160,5 +2178,6 @@ def events():
 if __name__ == '__main__':
     app.run(
         host=os.environ.get('HOST', '127.0.0.1'),
-        port=int(os.environ.get('PORT', 5000))
+        port=int(os.environ.get('PORT', 5000)),
+        ssl_context=(TLS_CERT, TLS_KEY) if TLS_CERT else None
     )

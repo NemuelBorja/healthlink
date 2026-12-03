@@ -9,16 +9,25 @@ import mysql.connector
 load_dotenv(Path(__file__).resolve().parent / '.env')
 
 def _cfg(): return dict(host=os.getenv('DB_HOST', 'localhost'), port=int(os.getenv('DB_PORT', '3306')), user=os.getenv('DB_USER'), password=os.getenv('DB_PASSWORD'))
+def _ca():
+    p = (os.getenv('DB_SSL_CA') or '').strip().strip('"\'')
+    if not p: return None
+    p = os.path.normpath(os.path.expandvars(p)); return p if os.path.isabs(p) else os.path.join(os.path.dirname(os.path.abspath(__file__)), p)
 def _tool(name):
     d = os.getenv('MYSQL_BIN_DIR'); p = shutil.which(name, path=d) if d else None
     p = p or shutil.which(name)
     if not p: raise RuntimeError(f'{name} not found: add the MySQL bin folder to PATH or set MYSQL_BIN_DIR in .env')
     return p
 def _args():
-    c = _cfg(); return ['-h', c['host'], '-P', str(c['port']), '-u', c['user']]
+    c = _cfg(); a = ['-h', c['host'], '-P', str(c['port']), '-u', c['user']]
+    ca = _ca()
+    if ca: a += [f'--ssl-ca={ca}', '--ssl-mode=VERIFY_CA']                                               # same verification as database.py
+    return a
 def _env(): return dict(os.environ, MYSQL_PWD=_cfg()['password'] or '')
 def connect(schema=None):
     c = _cfg(); kw = dict(c, charset='utf8mb4')
+    ca = _ca()
+    if ca: kw.update(ssl_ca=ca, ssl_verify_cert=True)
     if schema: kw['database'] = schema
     return mysql.connector.connect(**kw)
 def _run(cmd, **kw):

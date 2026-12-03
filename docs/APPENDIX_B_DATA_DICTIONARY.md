@@ -122,7 +122,7 @@ Composite UNIQUE keys and CHECK constraints:
 | centers | ck_centers_status | CHECK (`status` in (_cp850\'active\',_cp850\'inactive\')) |
 | module_dependencies | ck_module_dependencies_not_self | CHECK (`module_id` <> `depends_on`) |
 | tickets | ck_tickets_status | CHECK (`status` in (_utf8mb4\'waiting\',_utf8mb4\'called\',_utf8mb4\'done\',_utf8mb4\'skipped\')) |
-| users | ck_users_role | CHECK (`role` in (_cp850\'admin\',_cp850\'manager\',_cp850\'staff\')) |
+| users | ck_users_role | CHECK (`role` in (_utf8mb4\'admin\',_utf8mb4\'manager\',_utf8mb4\'staff\')) |
 
 ## Data warehouse and ETL tables (migration 004)
 

@@ -24,7 +24,19 @@ if missing:
 
 # Optional TLS: set DB_SSL_CA to a CA certificate file to make the connector verify the server certificate.
 # Without it the connector still negotiates TLS when the server offers it (MySQL 8.4 does by default), without verification.
-_tls = {'ssl_ca': os.getenv("DB_SSL_CA"), 'ssl_verify_cert': True} if os.getenv("DB_SSL_CA") else {}
+def _ca_path():
+    """DB_SSL_CA as a readable absolute path (relative paths are resolved from the project folder). Fails with a clear message, not an OpenSSL error."""
+    p = (os.getenv("DB_SSL_CA") or '').strip().strip('"\'')
+    if not p: return None
+    p = os.path.normpath(os.path.expandvars(p))
+    if not os.path.isabs(p): p = os.path.join(os.path.dirname(os.path.abspath(__file__)), p)
+    try: open(p, 'rb').close()
+    except OSError as e:
+        raise RuntimeError(f"DB_SSL_CA points to {p}, which cannot be read ({e.strerror}). The MySQL data folder is usually admin-only on Windows: "
+                           "copy ca.pem (the public CA certificate, never ca-key.pem) to certs/mysql-ca.pem and set DB_SSL_CA=certs/mysql-ca.pem.") from None
+    return p
+_ca = _ca_path()
+_tls = {'ssl_ca': _ca, 'ssl_verify_cert': True} if _ca else {}
 
 # Create MySQL connection pool
 db_pool = pooling.MySQLConnectionPool(

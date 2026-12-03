@@ -1,0 +1,30 @@
+{
+ "run_at": "2026-12-03T20:31:27+08:00",
+ "schema": "healthlink",
+ "checks": [
+  {
+   "id": "TLS-01",
+   "check": "App to MySQL connection is encrypted",
+   "status": "PASS",
+   "detail": "TLSv1.3 / TLS_AES_128_GCM_SHA256 (MySQL 8.4.13)"
+  },
+  {
+   "id": "TLS-02",
+   "check": "App verifies the MySQL server certificate",
+   "status": "PASS",
+   "detail": "DB_SSL_CA=C:\\Users\\HxntaiMC\\Downloads\\Healthlink_Modular_Upgrade_v2\\hl\\certs\\ca.pem"
+  },
+  {
+   "id": "TLS-03",
+   "check": "MySQL refuses an unencrypted login",
+   "status": "PASS",
+   "detail": "refused: 1045 Access denied for user 'healthlink_user'@'localhost' (using password: YES) (require_secure_transport=1)"
+  },
+  {
+   "id": "TLS-04",
+   "check": "Browser to app link is HTTPS with HSTS",
+   "status": "NOT TESTED",
+   "detail": "start the app with HEALTHLINK_TLS_CERT/KEY and re-run with --url https://127.0.0.1:5000"
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 {
- "run_at": "2026-12-03T19:59:54+08:00",
+ "run_at": "2026-12-03T20:32:03+08:00",
  "schema": "healthlink",
  "skipped": [],
  "transport": {
@@ -30,8 +30,8 @@
  },
  "encryption_at_rest": {
   "tables": 22,
-  "encrypted_tables": 0,
-  "require_secure_transport": 0
+  "encrypted_tables": 7,
+  "require_secure_transport": 1
  },
  "cases": [
   {

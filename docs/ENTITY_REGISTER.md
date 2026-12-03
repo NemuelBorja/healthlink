@@ -23,6 +23,6 @@ Row counts from schema `healthlink` at generation time (exact COUNT(*)).
 | dim_patient | patient_key | - | 5000 |
 | dim_service | service_key | - | 4 |
 | etl_rejects | id | - | 0 |
-| etl_runs | id | - | 12 |
+| etl_runs | id | - | 14 |
 | fact_appointments | appointment_id | center_key→dim_center, date_key→dim_date, patient_key→dim_patient, service_key→dim_service | 10537 |
 | fact_visits | visit_id | center_key→dim_center, date_key→dim_date, patient_key→dim_patient, service_key→dim_service | 110684 |

@@ -14,4 +14,8 @@
 | E-PERF-02 | /evidence/performance/E-PERF-02_raw_timings.csv |
 | E-DR-01 | /evidence/recovery/E-DR-01_recovery_tests.json |
 | E-DR-01 | /evidence/recovery/E-DR-01_recovery_tests.md |
+| E-SEC-02 | /evidence/security/E-SEC-02_db_role_tests.json |
+| E-SEC-02 | /evidence/security/E-SEC-02_db_role_tests.md |
+| E-SEC-03 | /evidence/security/E-SEC-03_tls_check.json |
+| E-SEC-03 | /evidence/security/E-SEC-03_tls_check.md |
 | E-TEST-01 | /evidence/tests/E-TEST-01_pytest.log |
