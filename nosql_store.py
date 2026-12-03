@@ -17,11 +17,13 @@ def log_event(event, patient_id, mobile, message, status, payload=None):
            'status': status, 'payload': payload or {}, 'created_at': dt.datetime.now().isoformat(timespec='seconds')}
     with _lock: return _col().insert(doc)
 
-def find(event=None, patient_id=None, limit=50):
+def find(event=None, patient_id=None, limit=50, tenant_id=None):
     if not TinyDB: return []
-    Q = Query()
     with _lock:
-        docs = _col().all() if not (event or patient_id) else _col().search(((Q.event == event) if event else Q.event.exists()) & ((Q.patient_id == patient_id) if patient_id else Q.patient_id.exists()))
+        docs = _col().all()
+        if event: docs = [d for d in docs if d.get('event') == event]
+        if patient_id: docs = [d for d in docs if d.get('patient_id') == patient_id]
+        if tenant_id is not None: docs = [d for d in docs if (d.get('payload') or {}).get('tenant_id') == tenant_id]
     return docs[-limit:][::-1]
 
 def set_status(doc_id, status):
@@ -30,5 +32,10 @@ def set_status(doc_id, status):
         if not _col().contains(doc_id=doc_id): raise KeyError(doc_id)
         _col().update({'status': status}, doc_ids=[doc_id])
 
-def count():
-    with _lock: return len(_col()) if TinyDB else 0
+def count(tenant_id=None):
+    if not TinyDB: return 0
+    with _lock:
+        docs = _col().all()
+        if tenant_id is not None:
+            docs = [d for d in docs if (d.get('payload') or {}).get('tenant_id') == tenant_id]
+        return len(docs)

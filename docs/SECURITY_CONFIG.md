@@ -1,11 +1,11 @@
 # Security configuration and status (Sections 5.1 – 5.6 inputs)
 Status is stated as tested, configured but untested, or not implemented. Nothing here is claimed without a test or a configuration file.
 
-## 5.2 Role-based access control (two layers)
+## 5.2 Role-based access control and tenant isolation
 | Layer | Mechanism | Where | Verification |
 |---|---|---|---|
-| Application | `ROLE_PERMS` (admin `*`, manager ops/advisory/sms/reports/bi, staff ops); denied calls return 403 and are audited | `app.py` | TC-SEC-01, TC-SEC-01b (pytest) |
-| Database | MySQL roles `hl_staff`, `hl_manager` (inherits staff), `hl_admin`, and the application account role `hl_app` | `db/security/001_roles_and_grants.sql` | `python tools/db_roles_check.py` → `evidence/security/E-SEC-02_db_role_tests.*` |
+| Application | `ROLE_PERMS` (Super Admin `*`; Center Admin ops/advisory/sms/reports/audit/users; Staff ops); each non-Super-Admin identity is bound to one `center_id`; tenant-owned reads and writes are scoped to that center | `app.py` | TC-SEC-01, TC-SEC-01b (pytest) |
+| Database | MySQL roles `hl_staff`, `hl_manager` (inherits staff), `hl_admin`, and the application account role `hl_app`; migration 006 adds `tenant_id`, tenant ownership triggers and cross-tenant reference checks | `db/security/001_roles_and_grants.sql` | `python tools/db_roles_check.py` → `evidence/security/E-SEC-02_db_role_tests.*` |
 
 Database role matrix (what MySQL itself enforces for the `hl_db_*` accounts):
 
@@ -15,6 +15,8 @@ Database role matrix (what MySQL itself enforces for the `hl_db_*` accounts):
 | hl_manager | staff reads + sms_outbox, views, warehouse tables, centers | staff writes + advisories, availability, warehouse/ETL tables | DELETE on warehouse/ETL tables only | none |
 | hl_admin | all tables, including users and audit_log | all tables | all tables except audit_log (triggers block UPDATE/DELETE for everyone) | CREATE, ALTER, DROP, INDEX, views, routines, triggers; no GRANT OPTION |
 | hl_app (web app) | all tables | all tables | all tables | none: no DDL, no FILE, SUPER or GRANT |
+
+Tenant isolation is applied to services, availability, advisories, patients, appointments, tickets, visits, SMS outbox and audit records. Public visitors select an active center; staff tenant context comes from the authenticated user's immutable center assignment. Super Admin is the only platform-wide role.
 
 ## 5.3 Authentication, authorization and encryption
 | Control | Implemented method | Code / configuration | Verification |
@@ -31,7 +33,7 @@ Database role matrix (what MySQL itself enforces for the `hl_db_*` accounts):
 | Audit integrity | Hash-chained, append-only `audit_log` | `app.py` `audit`, triggers in migration 002 | TC-SEC-04, 05, 05b |
 
 ## Applying and checking the database roles
-1. Run migrations 001–005, then edit the four `CHANGE_ME_*` passwords in `db/security/001_roles_and_grants.sql` and run it as root.
+1. Run migrations 001–006, then edit the four `CHANGE_ME_*` passwords in `db/security/001_roles_and_grants.sql` and run it as root.
 2. Put the new passwords in your shell (not in the repository): `HL_DB_STAFF_PW`, `HL_DB_MANAGER_PW`, `HL_DB_ADMIN_PW`, `HL_APP_PW`.
 3. `python tools/db_roles_check.py`. Expect every case PASS. Cite E-SEC-02 in Section 5.5 as TC-SEC-11.
 4. To run the web app under the least-privilege account, set `DB_USER=hl_app` and its password in `.env`. Tools that need DDL (`benchmark.py`, `dr_tests.py`, tests) keep using the original administrative account.

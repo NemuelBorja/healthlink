@@ -1,6 +1,6 @@
 # Browser-to-server HTTPS verification (E-SEC-04)
 
-- Run: 2026-12-03T21:10:40+08:00
+- Run: 2026-12-04T03:19:43+08:00
 - Target: `https://127.0.0.1:5000`
 - Scope: browser-facing HTTP/TLS endpoint only; MySQL TLS is not tested here.
 

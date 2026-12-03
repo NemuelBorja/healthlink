@@ -88,7 +88,10 @@ def test_TC_SEC_06_passwords_hashed_and_policy_enforced():
 def test_TC_SEC_07_csrf_header_required():
     assert A.app.test_client().post('/api/login', json={'username': 'admin', 'password': 'x'}).status_code == 403
 def test_TC_SEC_11_https_mode_sets_secure_cookie_and_hsts(monkeypatch):
-    c = A.app.test_client(); r0 = P(c, '/api/login', {'username': 'admin', 'password': PW['admin']})
+    monkeypatch.setattr(A, 'TLS_ON', False)
+    monkeypatch.setitem(A.app.config, 'SESSION_COOKIE_SECURE', False)
+    c = A.app.test_client()
+    r0 = P(c, '/api/login', {'username': 'admin', 'password': PW['admin']})
     assert r0.status_code == 200 and 'Strict-Transport-Security' not in r0.headers and 'Secure' not in r0.headers.get('Set-Cookie', '')   # plain-HTTP mode
     monkeypatch.setattr(A, 'TLS_ON', True); monkeypatch.setitem(A.app.config, 'SESSION_COOKIE_SECURE', True)
     r = P(A.app.test_client(), '/api/login', {'username': 'admin', 'password': PW['admin']})
@@ -192,7 +195,12 @@ def test_TC_SP_02_booking_procedure_enforces_slot_capacity():
         assert sql("SELECT COUNT(*) FROM appointments WHERE service_id=4 AND `day`=? AND slot='15:00'", (TOMORROW,))[0][0] == cap
     finally: r.close()
 def test_TC_SP_03_complete_ticket_procedure_creates_visit_once():
-    need_procedures(); r = raw(); pid = mkpat(r, 'SP3'); uid = sql('SELECT MIN(id) FROM users')[0][0]
+    need_procedures()
+    r = raw()
+    pid = mkpat(r, 'SP3')
+    uid = sql(
+        'SELECT MIN(id) FROM users WHERE center_id IS NOT NULL'
+    )[0][0]
     try:
         r.execute("INSERT INTO tickets(code,service_id,`day`,seq,patient_id,status,counter,created_at,called_at) VALUES('SP-900',4,?,900,?,'called','1','n','n')", (TOMORROW, pid)); tid = r.cur.lastrowid
         r.execute('CALL sp_complete_ticket(?,?,?,@vid)', (tid, uid, 'n')); vid = r.execute('SELECT @vid').fetchone()[0]

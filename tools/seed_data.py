@@ -24,6 +24,9 @@ BW = [30, 14, 12, 10, 9, 8, 6, 4, 4, 3]
 if one('SELECT COUNT(*) FROM patients') > 100: sys.exit('database already has patients; use --reset --yes to replace them')
 c.execute('SELECT * FROM services'); svcs = c.fetchall()
 if not svcs: sys.exit('services table is empty: load services first (they are not created by this script)')
+tenant_id = one('SELECT MIN(id) FROM centers')
+if tenant_id is None: sys.exit('centers table is empty; create a health center first')
+cur.execute('SET @healthlink_tenant_id=%s, @healthlink_super=0', (tenant_id,))
 uid = one('SELECT MIN(id) FROM users')
 def rows(sql): cur.execute(sql); return cur.fetchall()
 if uid is None: sys.exit('users table is empty: create an admin user first')
@@ -31,10 +34,11 @@ if uid is None: sys.exit('users table is empty: create an admin user first')
 import secrets
 from werkzeug.security import generate_password_hash
 hrng = random.Random(7)                                # separate generator: keeps every other seeded value identical to earlier runs
-SEED_USERS = [(f'seed_staff{i:02d}', f'Seed Staff {i:02d}', 'staff') for i in range(1, 7)] + [(f'seed_mgr{i:02d}', f'Seed Manager {i:02d}', 'manager') for i in range(1, 3)]
-for u_name, u_full, u_role in SEED_USERS: cur.execute('INSERT IGNORE INTO users(username,password_hash,full_name,role,active) VALUES(%s,%s,%s,%s,0)', (u_name, generate_password_hash(secrets.token_urlsafe(24)), u_full, u_role))
+SEED_USERS = [(f'seed_staff{i:02d}', f'Seed Staff {i:02d}', 'staff') for i in range(1, 7)] + [(f'seed_mgr{i:02d}', f'Seed Center Admin {i:02d}', 'center_admin') for i in range(1, 3)]
+for u_name, u_full, u_role in SEED_USERS: cur.execute('INSERT IGNORE INTO users(username,password_hash,full_name,role,center_id,active) VALUES(%s,%s,%s,%s,%s,0)', (u_name, generate_password_hash(secrets.token_urlsafe(24)), u_full, u_role, tenant_id))
 conn.commit()
-handlers = [r[0] for r in rows("SELECT id FROM users WHERE username LIKE 'seed\\_staff%' OR id=" + str(uid) + " ORDER BY id")]
+handlers = [r[0] for r in rows("SELECT id FROM users WHERE username LIKE 'seed\\_staff%' ORDER BY id")]
+if not handlers: sys.exit('no seed staff accounts were created')
 wmean = {'GC': 25, 'IM': 15, 'PN': 30, 'FP': 18}; sw = {'GC': .45, 'IM': .20, 'PN': .15, 'FP': .20}
 end = dt.date.today() - dt.timedelta(days=1); start = end - dt.timedelta(days=a.days - 1)
 def hm(m): return f'{m // 60:02d}:{m % 60:02d}'
@@ -85,7 +89,14 @@ for m, d_ in cur.fetchall(): deps.setdefault(m, set()).add(d_)
 for code, name, brgy in EXTRA_CENTERS:
     cur.execute('INSERT IGNORE INTO centers(code,name,barangay,address,contact,operating_hours,status,created_at) VALUES(%s,%s,%s,%s,%s,%s,%s,%s)', (code, name, brgy, f'{brgy}, Valenzuela City', '', '08:00–17:00', 'active', '2026-01-01 08:00:00'))
     if cur.rowcount == 0 or not mods: continue                                 # center already exists (re-run) or no module catalog
-    cid = cur.lastrowid; chosen = set(hrng.sample(mods, min(len(mods), hrng.randint(2, 5))))
+    cid = cur.lastrowid
+    cur.execute('SET @healthlink_tenant_id=%s, @healthlink_super=0', (cid,))
+    cur.execute('''INSERT INTO services
+        (tenant_id, code, name, open_time, close_time, slot_minutes, capacity_per_slot, active)
+        SELECT %s, code, name, open_time, close_time, slot_minutes, capacity_per_slot, active
+        FROM services WHERE tenant_id=%s''', (cid, tenant_id))
+    cur.execute('SET @healthlink_tenant_id=%s, @healthlink_super=0', (tenant_id,))
+    chosen = set(hrng.sample(mods, min(len(mods), hrng.randint(2, 5))))
     while True:                                                                # add required modules so dependency rules (FR-05) hold
         need = {d_ for m in chosen for d_ in deps.get(m, ())} - chosen
         if not need: break

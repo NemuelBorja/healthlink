@@ -6,9 +6,10 @@ Flask + MySQL 8.4 application for appointments, queue, patient records, SMS outb
 ```
 pip install -r requirements.txt
 copy .env.example .env                      # then fill in DB_USER / DB_PASSWORD (never commit .env)
-mysql -u root -p < db/migrations/mysql/001_baseline.sql     # then 002, 003, 004, 005 in order
+mysql -u root -p < db/migrations/mysql/001_baseline.sql     # then apply 002, 003, 004, 005 in order
+mysql -u root -p < db/migrations/mysql/006_multi_tenant_isolation.sql
 mysql -u root -p < db/security/001_roles_and_grants.sql     # optional: DB roles (edit the passwords first)
-python tools/create_admin.py                # first administrator (hidden password prompt)
+python tools/create_admin.py                # first Super Admin (hidden password prompt)
 python tools/seed_data.py --reset --yes     # ~68k synthetic rows, 8 inactive seed users, 4 extra centers (seed 2026)
 python app.py                               # http://127.0.0.1:5000
 python -m pytest tests -v                   # 39 tests, run on a throw-away schema
@@ -30,8 +31,16 @@ Full step-by-step guide: `docs/INSTALL_APPENDIX_A.md`.
 | `evidence/` | Generated evidence files (`E-*` IDs) cited by the report |
 | `docs/` | Report inputs: architecture, requirements/traceability, install guide, gap status |
 
+## Multi-tenant roles
+- **Super Admin:** platform-wide access; manages centers and assigns Center Admin accounts.
+- **Center Admin:** access and staff management limited to the assigned center.
+- **Staff:** operational access limited to the assigned center.
+- **Public users:** choose an active center before viewing availability or booking; no staff records are exposed.
+
+Apply migration `006_multi_tenant_isolation.sql` before starting the updated app. Legacy records are assigned to the first center returned by the migration. Each center's public pages can be selected with `?center=CENTER_CODE`.
+
 ## Accounts
-`python tools/create_admin.py` creates the first administrator. Create demo staff and manager accounts from the Staff accounts screen and share their temporary passwords through a secure channel; never put passwords in the repository. Build a clean submission zip with `python tools/clean_package.py --zip ../healthlink_submission.zip`.
+`python tools/create_admin.py` creates the first Super Admin. Create demo Center Admin and Staff accounts from the Staff accounts screen and share their temporary passwords through a secure channel; never put passwords in the repository. Build a clean submission zip with `python tools/clean_package.py --zip ../healthlink_submission.zip`.
 
 ## Before writing the report
 Read `docs/GAP_STATUS.md`. It lists what is implemented, what is not, and every measured limitation.

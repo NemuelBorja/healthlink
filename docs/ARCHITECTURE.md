@@ -1,16 +1,16 @@
 # Architecture diagrams (Mermaid)
 Paste into https://mermaid.live or render in VS Code/GitHub, then export as PNG for Figures 1, 6 and 7.
 
-## Figure 1 — Final system architecture
+## Figure 1 — Final multi-tenant system architecture
 ```mermaid
 flowchart LR
   subgraph Browser[Browser - public and staff]
     UI[static/index.html single-page app]
   end
   subgraph Host[Single host - local deployment, trust boundary]
-    API[Flask app.py - RBAC, validation, audit hash chain]
+    API[Flask app.py - tenant context, RBAC, validation, audit hash chain]
     POOL[database.py - MySQL connection pool]
-    PRI[(MySQL 8.4 schema healthlink - InnoDB, FK, triggers, views)]
+    PRI[(MySQL 8.4 schema healthlink - tenant_id ownership, FK, triggers, views)]
     NOS[(TinyDB document store: notification_events)]
     ETL[etl.py - on-demand batch]
     DW[(Warehouse tables dim_* / fact_* in the same MySQL schema)]

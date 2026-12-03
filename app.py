@@ -1,4 +1,4 @@
-"""Healthlink: daily advisory, appointments, queue, SMS outbox and patient records for ONE health center.
+"""Healthlink: multi-tenant daily advisory, appointments, queue, SMS outbox and patient records.
 Run: pip install flask mysql-connector-python python-dotenv && python app.py
 """
 
@@ -12,6 +12,7 @@ import json
 from types import SimpleNamespace
 from contextlib import contextmanager
 from functools import wraps
+from flask import has_request_context
 
 import mysql.connector
 import database
@@ -108,39 +109,83 @@ def _close(_):
             conn.close()
 
 
-def q(sql, a=()):
-    """Execute a SELECT query and return all rows as dictionaries."""
-    cursor = db().cursor(dictionary=True)
+TENANT_TABLES = (
+    'services', 'availability', 'advisories', 'patients', 'appointments',
+    'tickets', 'visits', 'sms_outbox', 'audit_log'
+)
 
+
+def _tenant_sql(sql):
+    """Apply row-level tenant predicates to every tenant-owned table read/write.
+
+    SELECTs are rewritten as filtered derived tables, including nested SELECTs.
+    UPDATE/DELETE statements receive a tenant predicate. Super Admin operational
+    screens use their selected center; platform administration remains global. INSERT ownership is
+    enforced by migration 006 triggers using the connection tenant variables.
+    """
+    if not getattr(g, 'tenant_context_ready', False):
+        return sql
+    if re.match(r'\s*SELECT\b', sql, re.I):
+        for table in TENANT_TABLES:
+            pattern = re.compile(
+                r'\b(FROM|JOIN)\s+' + re.escape(table) +
+                r'(?:\s+(?:AS\s+)?(?!WHERE\b|JOIN\b|LEFT\b|RIGHT\b|INNER\b|OUTER\b|ON\b|GROUP\b|ORDER\b|LIMIT\b|HAVING\b|UNION\b)([a-zA-Z_][a-zA-Z0-9_]*))?', re.I
+            )
+            def replace(match):
+                alias = match.group(2)
+                if alias and alias.upper() in {'WHERE','JOIN','LEFT','RIGHT','INNER','OUTER','ON','GROUP','ORDER','LIMIT','HAVING','UNION'}:
+                    alias = None
+                alias = alias or table
+                alias_sql = ' ' + alias
+                return (match.group(1) + ' (SELECT * FROM ' + table +
+                        ' WHERE tenant_id=@healthlink_tenant_id)' + alias_sql)
+            sql = pattern.sub(replace, sql)
+    else:
+        m = re.match(r'\s*(UPDATE|DELETE\s+FROM)\s+(' + '|'.join(TENANT_TABLES) + r')\b', sql, re.I)
+        if m:
+            table = m.group(2)
+            predicate = 'tenant_id=@healthlink_tenant_id'
+            if re.search(r'\bWHERE\b', sql, re.I):
+                sql = re.sub(r'\bWHERE\b', 'WHERE ' + predicate + ' AND ', sql, count=1, flags=re.I)
+            else:
+                sql += ' WHERE ' + predicate
+    return sql
+
+
+def _execute(cursor, sql, args):
+    if getattr(g, 'tenant_context_ready', False):
+        cursor.execute('SET @healthlink_tenant_id=%s, @healthlink_super=%s',
+                       (getattr(g, 'tenant_id', None), int(bool(getattr(g, 'is_super_admin', False)))))
+        sql = _tenant_sql(sql)
+    cursor.execute(sql.replace('?', '%s'), args)
+
+
+def q(sql, a=()):
+    """Execute a tenant-scoped SELECT and return all rows as dictionaries."""
+    cursor = db().cursor(dictionary=True)
     try:
-        cursor.execute(sql.replace('?', '%s'), a)
+        _execute(cursor, sql, a)
         return cursor.fetchall()
     finally:
         cursor.close()
 
 
 def one(sql, a=()):
-    """Execute a SELECT query and return one row as a dictionary."""
+    """Execute a tenant-scoped SELECT and return one row as a dictionary."""
     cursor = db().cursor(dictionary=True)
-
     try:
-        cursor.execute(sql.replace('?', '%s'), a)
+        _execute(cursor, sql, a)
         return cursor.fetchone()
     finally:
         cursor.close()
 
 
 def ex(sql, a=()):
-    """Execute a write query and return insert metadata."""
+    """Execute a tenant-validated write query and return insert metadata."""
     cursor = db().cursor()
-
     try:
-        cursor.execute(sql.replace('?', '%s'), a)
-
-        return SimpleNamespace(
-            lastrowid=cursor.lastrowid,
-            rowcount=cursor.rowcount
-        )
+        _execute(cursor, sql, a)
+        return SimpleNamespace(lastrowid=cursor.lastrowid, rowcount=cursor.rowcount)
     finally:
         cursor.close()
 
@@ -193,10 +238,22 @@ def audit(action, entity=None, eid=None, detail=None):
         conn.start_transaction()
 
     try:
-        last = one(
-            "SELECT row_hash FROM audit_log "
-            "WHERE row_hash<>'' ORDER BY id DESC LIMIT 1"
-        )
+        cur = conn.cursor(dictionary=True)
+        try:
+            cur.execute(
+                """
+                SELECT row_hash
+                FROM audit_log
+                WHERE tenant_id <=> %s
+                AND row_hash <> ''
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (getattr(g, 'tenant_id', None),)
+            )
+            last = cur.fetchone()
+        finally:
+            cur.close()
 
         prev = last['row_hash'] if last else '0' * 64
 
@@ -247,62 +304,84 @@ def verify_audit(path=None):
     """
     Verify the MySQL audit hash chain.
 
-    The path argument is retained for compatibility with older callers.
-    Audit verification now always reads from the configured MySQL database.
+    During an authenticated request, verify only the current tenant,
+    unless the requester is a super admin.
+
+    Outside a request, verify all tenants. This supports internal
+    integrity checks and automated tests.
     """
     conn = database.get_db()
-    # buffered: the whole result is fetched up front, so returning early from the loop leaves no unread rows
     cursor = conn.cursor(dictionary=True, buffered=True)
 
-    prev = '0' * 64
-    checked = 0
-
     try:
-        cursor.execute(
-            """
-            SELECT *
-            FROM audit_log
-            WHERE row_hash<>''
-            ORDER BY id
-            """
+        in_request = has_request_context()
+
+        tenant_id = getattr(g, 'tenant_id', None) if in_request else None
+        is_super_admin = (
+            bool(getattr(g, 'is_super_admin', False))
+            if in_request else True
         )
 
-        for r in cursor:
-            expected = _hash(
-                prev,
-                r['user_id'],
-                r['action'],
-                r['entity'],
-                r['entity_id'],
-                r['detail'],
-                r['at']
+        cursor.execute(
+            'SET @healthlink_tenant_id=%s, @healthlink_super=%s',
+            (tenant_id, int(is_super_admin))
+        )
+
+        if is_super_admin:
+            cursor.execute(
+                """
+                SELECT *
+                FROM audit_log
+                WHERE row_hash <> ''
+                ORDER BY tenant_id, id
+                """
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT *
+                FROM audit_log
+                WHERE tenant_id = %s AND row_hash <> ''
+                ORDER BY id
+                """,
+                (tenant_id,)
             )
 
-            if r['prev_hash'] != prev or r['row_hash'] != expected:
+        previous_by_tenant = {}
+        checked = 0
+
+        for row in cursor:
+            tenant_key = row.get('tenant_id')
+            previous = previous_by_tenant.get(tenant_key, '0' * 64)
+
+            expected = _hash(
+                previous,
+                row['user_id'],
+                row['action'],
+                row['entity'],
+                row['entity_id'],
+                row['detail'],
+                row['at']
+            )
+
+            if row['prev_hash'] != previous or row['row_hash'] != expected:
                 return {
                     'ok': False,
-                    'broken_at_id': r['id'],
+                    'broken_at_id': row['id'],
                     'checked': checked
                 }
 
-            prev = r['row_hash']
+            previous_by_tenant[tenant_key] = row['row_hash']
             checked += 1
 
-        return {
-            'ok': True,
-            'checked': checked
-        }
+        return {'ok': True, 'checked': checked}
 
     finally:
-        # each step runs even if the previous one fails, so the connection is always released
         try:
             cursor.close()
         finally:
-            try:
-                if conn.in_transaction:
-                    conn.rollback()
-            finally:
-                conn.close()
+            if conn.in_transaction:
+                conn.rollback()
 
 
 # ---------------------------------------------------------------------
@@ -319,46 +398,63 @@ def _csrf():
 
 
 ROLE_PERMS = {
-    'admin': {'*'},
-    'manager': {'ops', 'advisory', 'sms', 'reports', 'bi'},
-    'staff': {'ops'}
+    'super_admin': {'*'},
+    'center_admin': {'ops', 'advisory', 'sms', 'reports', 'bi'},
+    'staff': {'ops'},
 }
 
 
 def can(perm, role=None):
-    permissions = ROLE_PERMS.get(
-        role or session.get('role'),
-        set()
-    )
-
+    permissions = ROLE_PERMS.get(role or session.get('role'), set())
     return '*' in permissions or perm in permissions
 
 
 def login_required(perm='ops'):
-    """
-    Permission groups:
-    ops, advisory, sms, reports, bi, audit, users, centers
-    """
+    """Enforce authentication and role permission before tenant-scoped work."""
     def deco(f):
         @wraps(f)
         def w(*a, **k):
             if not session.get('uid'):
                 err('Please sign in.', 401)
-
             if not can(perm or 'ops'):
-                audit(
-                    'access_denied',
-                    'permission',
-                    None,
-                    f'{perm} via {request.path}'
-                )
+                audit('access_denied', 'permission', None, f'{perm} via {request.path}')
                 err('You do not have permission for this.', 403)
-
             return f(*a, **k)
-
         return w
-
     return deco
+
+
+@app.before_request
+def _resolve_tenant_context():
+    """Resolve tenant from the authenticated identity or public center selector."""
+    g.tenant_context_ready = True
+    role = session.get('role')
+    g.is_super_admin = role == 'super_admin'
+    if session.get('uid') and not g.is_super_admin:
+        g.tenant_id = session.get('center_id')
+        if not g.tenant_id:
+            err('Your account is not assigned to a health center.', 403)
+        return
+    # Public visitors and Super Admin operational screens both select one
+    # active center. Platform administration endpoints remain global because
+    # their tables are not tenant-owned.
+    requested = (request.args.get('center') or request.headers.get('X-Healthlink-Center') or
+                 os.environ.get('HEALTHLINK_CENTER', CENTER)).strip()
+    conn = db()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute('SELECT id, name, code, status FROM centers WHERE (code=%s OR name=%s) AND status=\'active\' LIMIT 1',
+                    (requested, requested))
+        center = cur.fetchone()
+        if not center:
+            cur.execute("SELECT id, name, code, status FROM centers WHERE status='active' ORDER BY id LIMIT 1")
+            center = cur.fetchone()
+    finally:
+        cur.close()
+    if not center:
+        err('No active health center is configured.', 503)
+    g.tenant_id = center['id']
+    g.public_center = center
 
 
 def body():
@@ -408,7 +504,7 @@ def send_sms(pid, mob, event, msg, meta=None):
             mob,
             msg,
             status,
-            meta
+            {**(meta or {}), 'tenant_id': getattr(g, 'tenant_id', None)}
         )
     except Exception:
         pass
@@ -622,7 +718,7 @@ def make_ticket(s, pid, appt=None):
         'queue_number',
         (
             f"Healthlink: your queue number is {code} "
-            f"for {s['name']} at {CENTER}."
+            f"for {s['name']} at {(getattr(g, 'public_center', {}) or {}).get('name', CENTER)}."
         ),
         meta={'code': code}
     )
@@ -640,6 +736,18 @@ def make_ticket(s, pid, appt=None):
 @app.get('/')
 def index():
     return send_from_directory(app.static_folder, 'index.html')
+
+
+@app.get('/api/public/centers')
+def p_centers():
+    # Public directory only exposes fields needed to select a booking location.
+    conn = db()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute("SELECT code, name, barangay, (code=%s OR name=%s) AS is_default FROM centers WHERE status='active' ORDER BY name", (CENTER, CENTER))
+        return jsonify(cur.fetchall())
+    finally:
+        cur.close()
 
 
 @app.get('/api/public/advisory')
@@ -674,7 +782,7 @@ def p_adv():
     )
 
     return jsonify(
-        center=CENTER,
+        center=(getattr(g, 'public_center', {}) or {}).get('name', CENTER),
         day=day,
         services=out,
         notices=notices
@@ -790,7 +898,7 @@ def p_book():
             'booking_confirmation',
             (
                 f"Healthlink: booking {ref} confirmed "
-                f"for {s['name']} on {day} at {d['slot']}, {CENTER}."
+                f"for {s['name']} on {day} at {d['slot']}, {(getattr(g, 'public_center', {}) or {}).get('name', CENTER)}."
             ),
             meta={
                 'ref': ref,
@@ -906,7 +1014,7 @@ def p_display():
         })
 
     return jsonify(
-        center=CENTER,
+        center=(getattr(g, 'public_center', {}) or {}).get('name', CENTER),
         services=out,
         notices=q(
             """
@@ -946,7 +1054,7 @@ def login():
         )
 
     u = one(
-        'SELECT * FROM users WHERE username=? AND active=1',
+        'SELECT u.*, c.name AS center_name FROM users u LEFT JOIN centers c ON c.id=u.center_id WHERE u.username=? AND u.active=1',
         (d.get('username', ''),)
     )
 
@@ -960,18 +1068,23 @@ def login():
         fails[ip].append(timestamp)
         err('Incorrect username or password.', 401)
 
+    if u['role'] != 'super_admin' and u.get('center_id') != getattr(g, 'tenant_id', None):
+        fails[ip].append(timestamp)
+        err('This account does not belong to the selected health center.', 403)
+
     session.clear()
-    session.update(
-        uid=u['id'],
-        role=u['role'],
-        name=u['full_name']
-    )
+    session.update(uid=u['id'], role=u['role'], name=u['full_name'],
+                   center_id=u.get('center_id'))
+    g.is_super_admin = u['role'] == 'super_admin'
+    g.tenant_id = u.get('center_id')
 
     audit('login', 'user', u['id'])
 
     return jsonify(
         name=u['full_name'],
-        role=u['role']
+        role=u['role'],
+        center=u.get('center_name') or (getattr(g, 'public_center', {}) or {}).get('name', 'All centers'),
+        perms=sorted(ROLE_PERMS.get(u['role'], set()))
     )
 
 
@@ -990,12 +1103,12 @@ def me():
             name=session.get('name'),
             role=role,
             perms=sorted(ROLE_PERMS.get(role, set())),
-            center=CENTER
+            center=('All centers' if role == 'super_admin' else (one('SELECT name FROM centers WHERE id=?', (session.get('center_id'),)) or {}).get('name', 'Health center'))
         )
 
     return jsonify(
         name=None,
-        center=CENTER
+        center=(getattr(g, 'public_center', {}) or {}).get('name', CENTER)
     )
 
 
@@ -1601,15 +1714,11 @@ def reports():
 @app.get('/api/users')
 @login_required('users')
 def users():
-    return jsonify(
-        q(
-            """
-            SELECT id, username, full_name, role, active
-            FROM users
-            ORDER BY id
-            """
-        )
-    )
+    if session.get('role') == 'super_admin':
+        rows = q("SELECT id, username, full_name, role, active, center_id FROM users ORDER BY id")
+    else:
+        rows = q("SELECT id, username, full_name, role, active, center_id FROM users WHERE center_id=? ORDER BY id", (session.get('center_id'),))
+    return jsonify(rows)
 
 
 @app.post('/api/users')
@@ -1632,24 +1741,28 @@ def user_new():
     if not full_name:
         err('Enter the full name.')
 
+    requested_role = d.get('role') if d.get('role') in ('center_admin', 'staff') else 'staff'
+    if session.get('role') == 'super_admin':
+        requested_role = d.get('role') if d.get('role') in ('center_admin', 'staff') else 'staff'
+        target_center = d.get('center_id')
+        if not target_center:
+            err('Select a health center for this account.')
+        if not one('SELECT id FROM centers WHERE id=? AND status=\'active\'', (target_center,)):
+            err('Choose an active health center.')
+    else:
+        target_center = session.get('center_id')
+        if requested_role != 'staff':
+            err('Center Admins may create Staff accounts only.', 403)
+
     try:
         with tx():
             ex(
                 """
                 INSERT INTO users
-                    (username, password_hash, full_name, role)
-                VALUES (?, ?, ?, ?)
+                    (username, password_hash, full_name, role, center_id)
+                VALUES (?, ?, ?, ?, ?)
                 """,
-                (
-                    username,
-                    generate_password_hash(password),
-                    full_name,
-                    (
-                        d.get('role')
-                        if d.get('role') in ('admin', 'manager', 'staff')
-                        else 'staff'
-                    )
-                )
+                (username, generate_password_hash(password), full_name, requested_role, target_center)
             )
 
             audit('user_create', 'user')
@@ -1671,9 +1784,9 @@ def user_toggle(uid):
             """
             UPDATE users
             SET active=IF(active=1, 0, 1)
-            WHERE id=?
+            WHERE id=? AND (?=1 OR center_id=?)
             """,
-            (uid,)
+            (uid, int(session.get('role') == 'super_admin'), session.get('center_id'))
         )
 
         audit('user_toggle', 'user', uid)
@@ -1689,8 +1802,8 @@ def central_admin():
     if not session.get('uid'):
         err('Please sign in.', 401)
 
-    if session.get('role') != 'admin':
-        err('Central administrator access is required.', 403)
+    if session.get('role') != 'super_admin':
+        err('Super Admin access is required.', 403)
 
 
 @app.get('/api/admin/overview')
@@ -1843,6 +1956,35 @@ def admin_center_create():
             )
 
             cid = cur.lastrowid
+
+            # Each center receives its own service rows. This keeps service
+            # configuration tenant-owned rather than sharing global records.
+            source = one(
+                'SELECT tenant_id AS id FROM services GROUP BY tenant_id ORDER BY tenant_id LIMIT 1'
+            )
+            if source:
+                # The BEFORE INSERT tenant trigger derives ownership from the
+                # connection's @healthlink_tenant_id. A Super Admin may be
+                # viewing a different center while creating this one, so set
+                # the request tenant context to the new center for this copy.
+                # Restore it immediately so subsequent platform operations
+                # and the audit event retain the original selected-center scope.
+                previous_tenant_id = g.tenant_id
+                try:
+                    g.tenant_id = cid
+                    ex(
+                        '''
+                        INSERT INTO services
+                            (tenant_id, code, name, open_time, close_time,
+                             slot_minutes, capacity_per_slot, active)
+                        SELECT ?, code, name, open_time, close_time,
+                               slot_minutes, capacity_per_slot, active
+                        FROM services WHERE tenant_id=?
+                        ''',
+                        (cid, source['id'])
+                    )
+                finally:
+                    g.tenant_id = previous_tenant_id
 
             for mid in selected:
                 ex(
@@ -2162,9 +2304,10 @@ def bi_refresh():
 def events():
     return jsonify(
         available=nosql_store.available(),
-        total=nosql_store.count(),
+        total=nosql_store.count(tenant_id=session.get('center_id') if session.get('role') != 'super_admin' else None),
         events=nosql_store.find(
-            request.args.get('event') or None
+            request.args.get('event') or None,
+            tenant_id=session.get('center_id') if session.get('role') != 'super_admin' else None
         )
     )
 
