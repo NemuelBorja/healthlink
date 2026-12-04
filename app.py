@@ -399,7 +399,7 @@ def _csrf():
 
 ROLE_PERMS = {
     'super_admin': {'*'},
-    'center_admin': {'ops', 'advisory', 'sms', 'reports', 'bi'},
+    'center_admin': {'ops', 'advisory', 'sms', 'reports', 'bi', 'audit', 'users'},
     'staff': {'ops'},
 }
 

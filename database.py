@@ -6,6 +6,8 @@ import mysql.connector
 from mysql.connector import pooling
 from dotenv import load_dotenv
 
+import certifi
+
 # Load .env from the project root
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
@@ -44,14 +46,12 @@ _is_local = _db_host in ("localhost", "127.0.0.1", "::1")
 if _is_local:
     _tls = {}
 else:
-    # Hosted database: require verified TLS.
+    # Hosted database: require verified TLS and use a trusted CA bundle.
     _tls = {
+        'ssl_ca': _ca or certifi.where(),
         'ssl_verify_cert': True,
         'ssl_verify_identity': True,
     }
-
-    if _ca:
-        _tls['ssl_ca'] = _ca
 
 # Create MySQL connection pool
 db_pool = pooling.MySQLConnectionPool(
