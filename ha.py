@@ -8,6 +8,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 import mysql.connector
 
+import certifi
+
 load_dotenv(Path(__file__).resolve().parent / '.env')
 
 
@@ -42,9 +44,17 @@ def _tool(name):
 def _args():
     c = _cfg()
     a = ['-h', c['host'], '-P', str(c['port']), '-u', c['user']]
-    ca = _ca()
-    if ca:
-        a += [f'--ssl-ca={ca}', '--ssl-mode=VERIFY_CA']
+
+    host = c['host'].strip().lower()
+    is_local = host in ('localhost', '127.0.0.1', '::1')
+
+    if not is_local:
+        ca = _ca() or certifi.where()
+        a += [
+            f'--ssl-ca={ca}',
+            '--ssl-mode=VERIFY_IDENTITY',
+        ]
+
     return a
 
 
@@ -55,11 +65,20 @@ def _env():
 def connect(schema=None):
     c = _cfg()
     kw = dict(c, charset='utf8mb4')
-    ca = _ca()
-    if ca:
-        kw.update(ssl_ca=ca, ssl_verify_cert=True)
+
+    host = c['host'].strip().lower()
+    is_local = host in ('localhost', '127.0.0.1', '::1')
+
+    if not is_local:
+        kw.update(
+            ssl_ca=_ca() or certifi.where(),
+            ssl_verify_cert=True,
+            ssl_verify_identity=True,
+        )
+
     if schema:
         kw['database'] = schema
+
     return mysql.connector.connect(**kw)
 
 

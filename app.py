@@ -399,7 +399,7 @@ def _csrf():
 
 ROLE_PERMS = {
     'super_admin': {'*'},
-    'center_admin': {'ops', 'advisory', 'sms', 'reports', 'bi', 'audit', 'users'},
+    'center_admin': {'ops', 'advisory', 'sms', 'reports', 'bi'},
     'staff': {'ops'},
 }
 
@@ -424,37 +424,75 @@ def login_required(perm='ops'):
     return deco
 
 
+
 @app.before_request
 def _resolve_tenant_context():
     """Resolve tenant from the authenticated identity or public center selector."""
+
+    # Homepage and static assets do not need tenant resolution.
+    if request.endpoint in ('index', 'static'):
+        g.tenant_context_ready = False
+        return
+
     g.tenant_context_ready = True
+
     role = session.get('role')
     g.is_super_admin = role == 'super_admin'
+
+    # Authenticated users are restricted to their assigned health center.
     if session.get('uid') and not g.is_super_admin:
         g.tenant_id = session.get('center_id')
+
         if not g.tenant_id:
             err('Your account is not assigned to a health center.', 403)
+
         return
-    # Public visitors and Super Admin operational screens both select one
-    # active center. Platform administration endpoints remain global because
-    # their tables are not tenant-owned.
-    requested = (request.args.get('center') or request.headers.get('X-Healthlink-Center') or
-                 os.environ.get('HEALTHLINK_CENTER', CENTER)).strip()
+
+    # Public visitors and Super Admin operational screens select an active center.
+    requested = (
+        request.args.get('center')
+        or request.headers.get('X-Healthlink-Center')
+        or os.environ.get('HEALTHLINK_CENTER', CENTER)
+    ).strip()
+
     conn = db()
     cur = conn.cursor(dictionary=True)
+
     try:
-        cur.execute('SELECT id, name, code, status FROM centers WHERE (code=%s OR name=%s) AND status=\'active\' LIMIT 1',
-                    (requested, requested))
+        cur.execute(
+            """
+            SELECT id, name, code, status
+            FROM centers
+            WHERE (code=%s OR name=%s)
+              AND status='active'
+            LIMIT 1
+            """,
+            (requested, requested)
+        )
+
         center = cur.fetchone()
+
         if not center:
-            cur.execute("SELECT id, name, code, status FROM centers WHERE status='active' ORDER BY id LIMIT 1")
+            cur.execute(
+                """
+                SELECT id, name, code, status
+                FROM centers
+                WHERE status='active'
+                ORDER BY id
+                LIMIT 1
+                """
+            )
             center = cur.fetchone()
+
     finally:
         cur.close()
+
     if not center:
         err('No active health center is configured.', 503)
+
     g.tenant_id = center['id']
     g.public_center = center
+
 
 
 def body():
@@ -753,14 +791,68 @@ def p_centers():
 @app.get('/api/public/advisory')
 def p_adv():
     day = today()
+
+    services = q(
+        """
+        SELECT *
+        FROM services
+        WHERE active=1
+        """
+    )
+
+    availability_rows = q(
+        """
+        SELECT service_id, status, note
+        FROM availability
+        WHERE day=?
+        """,
+        (day,)
+    )
+
+    availability_map = {
+        row['service_id']: row
+        for row in availability_rows
+    }
+
+    appointment_rows = q(
+        """
+        SELECT service_id, slot, COUNT(*) AS n
+        FROM appointments
+        WHERE day=?
+          AND status IN ('booked', 'checked_in', 'completed')
+        GROUP BY service_id, slot
+        """,
+        (day,)
+    )
+
+    taken_map = {}
+
+    for row in appointment_rows:
+        taken_map.setdefault(row['service_id'], {})[row['slot']] = row['n']
+
     out = []
 
-    for s in q('SELECT * FROM services WHERE active=1'):
-        availability = avail(s['id'], day)
-        left = sum(
-            slot['left']
-            for slot in slot_list(s, day)
+    current_time = dt.datetime.now().strftime('%H:%M')
+
+    for s in services:
+        availability = availability_map.get(
+            s['id'],
+            {'status': 'open', 'note': None}
         )
+
+        slots_left = 0
+
+        if availability['status'] != 'closed':
+            for slot in all_slots(s):
+                if day == today() and slot <= current_time:
+                    continue
+
+                taken = taken_map.get(s['id'], {}).get(slot, 0)
+
+                slots_left += max(
+                    0,
+                    s['capacity_per_slot'] - taken
+                )
 
         out.append({
             'id': s['id'],
@@ -768,7 +860,7 @@ def p_adv():
             'hours': f"{s['open_time']}–{s['close_time']}",
             'status': availability['status'],
             'note': availability['note'],
-            'slots_left': left
+            'slots_left': slots_left
         })
 
     notices = q(
