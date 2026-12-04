@@ -68,6 +68,17 @@ def _transport_headers(resp):
         resp.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
     return resp
 
+@app.after_request
+def prevent_authenticated_page_cache(response):
+    """Prevent browsers from restoring stale authenticated pages."""
+    if session.get('uid'):
+        response.headers['Cache-Control'] = (
+            'no-store, no-cache, must-revalidate, private'
+        )
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+
+    return response
 
 class Err(Exception):
     def __init__(self, msg, code=400):
