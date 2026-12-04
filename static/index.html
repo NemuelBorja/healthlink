@@ -128,4 +128,9 @@ async function route(){clearInterval(TM);document.body.classList.remove('tv');co
  if(h.startsWith('/s/')&&!ME.name){location.hash='#/login';return}
  try{await(m?sPatient(+m[1]):cm?sAdminCenter(+cm[1]):(R[h]||pgHome)())}catch(e){app(`<div class="note urgent">${esc(e.message)}</div>`)}scrollTo(0,0)}
 addEventListener('hashchange',route);api('/api/me').then(r=>{Object.assign(ME,r)}).finally(route);
+window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+        window.location.reload();
+    }
+});
 </script></body></html>
