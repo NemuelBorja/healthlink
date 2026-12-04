@@ -36,7 +36,22 @@ def _ca_path():
                            "copy ca.pem (the public CA certificate, never ca-key.pem) to certs/mysql-ca.pem and set DB_SSL_CA=certs/mysql-ca.pem.") from None
     return p
 _ca = _ca_path()
-_tls = {'ssl_ca': _ca, 'ssl_verify_cert': True} if _ca else {}
+
+_db_host = os.getenv("DB_HOST", "localhost").strip().lower()
+
+_is_local = _db_host in ("localhost", "127.0.0.1", "::1")
+
+if _is_local:
+    _tls = {}
+else:
+    # Hosted database: require verified TLS.
+    _tls = {
+        'ssl_verify_cert': True,
+        'ssl_verify_identity': True,
+    }
+
+    if _ca:
+        _tls['ssl_ca'] = _ca
 
 # Create MySQL connection pool
 db_pool = pooling.MySQLConnectionPool(
@@ -49,13 +64,9 @@ db_pool = pooling.MySQLConnectionPool(
     password=os.getenv("DB_PASSWORD"),
     database=os.getenv("DB_NAME"),
     charset="utf8mb4",
-    connection_timeout=10,
-    # Autocommit ON: a plain SELECT must not open an implicit transaction.
-    # Otherwise conn.in_transaction is already True when tx()/audit() run, so
-    # tx() raises and audit() never commits. Explicit transactions still work
-    # via conn.start_transaction(). Must be a pool option: setting it on the
-    # pooled wrapper object does not reach the real connection.
+    connection_timeout=15,
     autocommit=True,
+    use_pure=True,
     **_tls
 )
 

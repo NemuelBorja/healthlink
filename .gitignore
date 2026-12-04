@@ -21,6 +21,8 @@ __pycache__/
 .vscode/
 
 *.zip
+*.env.local
+*.env.cloud
 
 # Old backups of source files
 *.backup
